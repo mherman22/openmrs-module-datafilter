@@ -15,10 +15,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.mockito.MockitoAnnotations;
 import org.openmrs.Location;
 import org.openmrs.User;
 import org.openmrs.api.LocationService;
@@ -26,18 +28,11 @@ import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.datafilter.impl.EntityBasisMap;
 import org.openmrs.module.datafilter.impl.api.DataFilterService;
-import org.powermock.api.mockito.PowerMockito;
-import org.powermock.core.classloader.annotations.PowerMockIgnore;
-import org.powermock.core.classloader.annotations.PrepareForTest;
-import org.powermock.modules.junit4.PowerMockRunner;
 
 import static org.junit.Assert.assertTrue;
-import static org.mockito.MockitoAnnotations.initMocks;
-import static org.powermock.api.mockito.PowerMockito.when;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
-@PrepareForTest(Context.class)
-@RunWith(PowerMockRunner.class)
-@PowerMockIgnore({ "javax.management.*" })
 public class LocationExtTest {
 	
 	private LocationExt locationExt;
@@ -51,50 +46,70 @@ public class LocationExtTest {
 	@Mock
 	private DataFilterService dataFilterService;
 	
+	private AutoCloseable mocks;
+	
 	@Before
 	public void setUp() {
-		initMocks(this);
-		PowerMockito.mockStatic(Context.class);
-		
+		mocks = MockitoAnnotations.openMocks(this);
 		locationExt = new LocationExt();
-		when(Context.getLocationService()).thenReturn(locationService);
-		when(Context.getUserService()).thenReturn(userService);
-		when(Context.getRegisteredComponents(DataFilterService.class)).thenReturn(Arrays.asList(dataFilterService));
 		
 		List<Location> locationList = Arrays.asList(getLocationMock("l1"), getLocationMock("l2"));
 		when(locationService.getAllLocations()).thenReturn(locationList);
 	}
 	
+	@After
+	public void tearDown() throws Exception {
+		if (mocks != null) {
+			mocks.close();
+		}
+	}
+	
 	@Test
 	public void shouldGenerateContentWithNoSelectedLocationsWhenUserHasNoLocationsMapped() {
-		locationExt.setParameterMap(new HashMap<>());
-		String content = locationExt.getOverrideContent("");
-		assertTrue(content.contains("<input type='checkbox' name='locationStrings' id='locationStrings.l1' value='l1'>"));
-		assertTrue(content.contains("<input type='checkbox' name='locationStrings' id='locationStrings.l2' value='l2'>"));
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			mockedContext.when(Context::getLocationService).thenReturn(locationService);
+			mockedContext.when(Context::getUserService).thenReturn(userService);
+			mockedContext.when(() -> Context.getRegisteredComponents(DataFilterService.class))
+			        .thenReturn(Arrays.asList(dataFilterService));
+			
+			locationExt.setParameterMap(new HashMap<>());
+			String content = locationExt.getOverrideContent("");
+			assertTrue(
+			    content.contains("<input type='checkbox' name='locationStrings' id='locationStrings.l1' value='l1'>"));
+			assertTrue(
+			    content.contains("<input type='checkbox' name='locationStrings' id='locationStrings.l2' value='l2'>"));
+		}
 	}
 	
 	@Test
 	public void shouldGenerateContentWithCheckedUserLocations() {
-		Map<String, String> parameterMap = new HashMap<>();
-		parameterMap.put("userId", "1");
-		locationExt.setParameterMap(parameterMap);
-		User user = new User(1);
-		when(userService.getUser(1)).thenReturn(user);
-		
-		EntityBasisMap entityBasisMap = new EntityBasisMap();
-		entityBasisMap.setEntityIdentifier("1");
-		entityBasisMap.setBasisIdentifier("2");
-		
-		when(dataFilterService.getEntityBasisMaps(user, Location.class.getName()))
-		        .thenReturn(Collections.singletonList(entityBasisMap));
-		when(locationService.getLocation(2)).thenReturn(getLocationMock("l2"));
-		
-		String content = locationExt.getOverrideContent("");
-		
-		assertTrue(content.contains("<input type='checkbox' name='locationStrings' id='locationStrings.l1' value='l1'>"));
-		assertTrue(
-		    content.contains("<input type='checkbox' name='locationStrings' id='locationStrings.l2' value='l2' checked>"));
-		;
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			mockedContext.when(Context::getLocationService).thenReturn(locationService);
+			mockedContext.when(Context::getUserService).thenReturn(userService);
+			mockedContext.when(() -> Context.getRegisteredComponents(DataFilterService.class))
+			        .thenReturn(Arrays.asList(dataFilterService));
+			
+			Map<String, String> parameterMap = new HashMap<>();
+			parameterMap.put("userId", "1");
+			locationExt.setParameterMap(parameterMap);
+			User user = new User(1);
+			when(userService.getUser(1)).thenReturn(user);
+			
+			EntityBasisMap entityBasisMap = new EntityBasisMap();
+			entityBasisMap.setEntityIdentifier("1");
+			entityBasisMap.setBasisIdentifier("2");
+			
+			when(dataFilterService.getEntityBasisMaps(user, Location.class.getName()))
+			        .thenReturn(Collections.singletonList(entityBasisMap));
+			when(locationService.getLocation(2)).thenReturn(getLocationMock("l2"));
+			
+			String content = locationExt.getOverrideContent("");
+			
+			assertTrue(
+			    content.contains("<input type='checkbox' name='locationStrings' id='locationStrings.l1' value='l1'>"));
+			assertTrue(content
+			        .contains("<input type='checkbox' name='locationStrings' id='locationStrings.l2' value='l2' checked>"));
+		}
 	}
 	
 	private Location getLocationMock(String locationName) {

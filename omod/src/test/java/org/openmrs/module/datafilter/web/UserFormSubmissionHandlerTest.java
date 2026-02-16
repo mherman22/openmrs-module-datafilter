@@ -10,13 +10,15 @@
 
 package org.openmrs.module.datafilter.web;
 
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.mockito.MockitoAnnotations;
 import org.openmrs.Location;
 import org.openmrs.User;
 import org.openmrs.api.LocationService;
@@ -24,10 +26,6 @@ import org.openmrs.api.UserService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.datafilter.impl.EntityBasisMap;
 import org.openmrs.module.datafilter.impl.api.DataFilterService;
-import org.powermock.api.mockito.PowerMockito;
-import org.powermock.core.classloader.annotations.PowerMockIgnore;
-import org.powermock.core.classloader.annotations.PrepareForTest;
-import org.powermock.modules.junit4.PowerMockRunner;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -45,15 +43,12 @@ import java.util.Set;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.MockitoAnnotations.initMocks;
 
-@PrepareForTest(Context.class)
-@RunWith(PowerMockRunner.class)
-@PowerMockIgnore({ "javax.management.*" })
 public class UserFormSubmissionHandlerTest {
 	
 	@Mock
@@ -70,207 +65,257 @@ public class UserFormSubmissionHandlerTest {
 	
 	private UserFormSubmissionHandler handler;
 	
+	private AutoCloseable mocks;
+	
 	@Before
 	public void setUp() throws Exception {
-		initMocks(this);
-		
-		PowerMockito.mockStatic(Context.class);
-		when(Context.getRegisteredComponents(DataFilterService.class))
-		        .thenReturn(Collections.singletonList(dataFilterService));
-		when(Context.getLocationService()).thenReturn(locationService);
-		when(Context.getUserService()).thenReturn(userService);
-		
+		mocks = MockitoAnnotations.openMocks(this);
 		handler = new UserFormSubmissionHandler();
+	}
+	
+	@After
+	public void tearDown() throws Exception {
+		if (mocks != null) {
+			mocks.close();
+		}
+	}
+	
+	private void setupContextMocking(MockedStatic<Context> mockedContext) {
+		mockedContext.when(() -> Context.getRegisteredComponents(DataFilterService.class))
+		        .thenReturn(Collections.singletonList(dataFilterService));
+		mockedContext.when(Context::getLocationService).thenReturn(locationService);
+		mockedContext.when(Context::getUserService).thenReturn(userService);
 	}
 	
 	@Test
 	public void shouldNotGrandAccessToUserIfNotPostRequest() throws Exception {
-		HttpServletRequest request = buildMockHttpServletRequest("GET", "user_x", null);
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		
-		handler.handle(request, response, filterChain);
-		
-		verify(userService, never()).getUserByUsername(any(String.class));
-		verify(locationService, never()).getLocation(any(String.class));
-		verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("GET", "user_x", null);
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			
+			handler.handle(request, response, filterChain);
+			
+			verify(userService, never()).getUserByUsername(any(String.class));
+			verify(locationService, never()).getLocation(any(String.class));
+			verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		}
 	}
 	
 	@Test
 	public void shouldNotGrandAccessToUserIfResponseStatusIs400() throws Exception {
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x", new String[] { "l1", "l2" });
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		response.setStatus(400);
-		
-		handler.handle(request, response, filterChain);
-		
-		verify(userService, never()).getUserByUsername(any(String.class));
-		verify(locationService, never()).getLocation(any(String.class));
-		verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x", new String[] { "l1", "l2" });
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			response.setStatus(400);
+			
+			handler.handle(request, response, filterChain);
+			
+			verify(userService, never()).getUserByUsername(any(String.class));
+			verify(locationService, never()).getLocation(any(String.class));
+			verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		}
 	}
 	
 	@Test
 	public void shouldNotGrandAccessToUserIfUserDetailsMissing() throws Exception {
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "", new String[] { "l1", "l2" });
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		
-		handler.handle(request, response, filterChain);
-		
-		verify(userService, never()).getUserByUsername(any(String.class));
-		verify(locationService, never()).getLocation(any(String.class));
-		verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "", new String[] { "l1", "l2" });
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			
+			handler.handle(request, response, filterChain);
+			
+			verify(userService, never()).getUserByUsername(any(String.class));
+			verify(locationService, never()).getLocation(any(String.class));
+			verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		}
 	}
 	
 	@Test
 	public void shouldNotGrandAccessIfUserIsNotValid() throws Exception {
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "invalid_user", new String[] { "l1", "l2" });
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		
-		when(userService.getUserByUsername(any(String.class))).thenReturn(null);
-		handler.handle(request, response, filterChain);
-		
-		verify(userService).getUserByUsername(any(String.class));
-		verify(locationService, never()).getLocation(any(String.class));
-		verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "invalid_user", new String[] { "l1", "l2" });
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			
+			when(userService.getUserByUsername(any(String.class))).thenReturn(null);
+			handler.handle(request, response, filterChain);
+			
+			verify(userService).getUserByUsername(any(String.class));
+			verify(locationService, never()).getLocation(any(String.class));
+			verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		}
 	}
 	
 	@Test
 	public void shouldNotGrandAccessToUserIfLocationMissing() throws Exception {
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "invalid_user", new String[] {});
-		((MockHttpServletRequest) request).setMethod("POST");
-		((MockHttpServletRequest) request).addParameter("username", "user_x");
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		
-		when(userService.getUserByUsername(any(String.class))).thenReturn(new User());
-		handler.handle(request, response, filterChain);
-		
-		verify(userService).getUserByUsername(any(String.class));
-		verify(locationService, never()).getLocation(any(String.class));
-		verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "invalid_user", new String[] {});
+			((MockHttpServletRequest) request).setMethod("POST");
+			((MockHttpServletRequest) request).addParameter("username", "user_x");
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			
+			when(userService.getUserByUsername(any(String.class))).thenReturn(new User());
+			handler.handle(request, response, filterChain);
+			
+			verify(userService).getUserByUsername(any(String.class));
+			verify(locationService, never()).getLocation(any(String.class));
+			verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		}
 	}
 	
 	@Test
 	public void shouldNotGrandAccessIfLocationIsNotValid() throws Exception {
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x",
-		    new String[] { "invalid_1", "invalid_2" });
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		
-		User user = new User();
-		when(locationService.getLocation(any(String.class))).thenReturn(null);
-		when(userService.getUserByUsername(any(String.class))).thenReturn(user);
-		
-		handler.handle(request, response, filterChain);
-		
-		verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x",
+			    new String[] { "invalid_1", "invalid_2" });
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			
+			User user = new User();
+			when(locationService.getLocation(any(String.class))).thenReturn(null);
+			when(userService.getUserByUsername(any(String.class))).thenReturn(user);
+			
+			handler.handle(request, response, filterChain);
+			
+			verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		}
 	}
 	
 	@Test
 	public void shouldGrandAccessToUser() throws Exception {
-		
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x", new String[] { "l1", "l2" });
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		
-		User user = new User();
-		when(locationService.getAllLocations()).thenReturn(getLocations(Arrays.asList("l1", "l2", "l3")));
-		when(locationService.getLocation("l1")).thenReturn(getLocationMock("l1"));
-		when(locationService.getLocation("l2")).thenReturn(getLocationMock("l2"));
-		when(dataFilterService.getEntityBasisMaps(any(User.class), any(String.class))).thenReturn(new ArrayList<>());
-		when(userService.getUserByUsername(any(String.class))).thenReturn(user);
-		
-		handler.handle(request, response, filterChain);
-		
-		verify(locationService, times(2)).getLocation(any(String.class));
-		verify(dataFilterService).grantAccess(any(User.class), anyCollection());
-		verify(dataFilterService, never()).revokeAccess(any(User.class), anyCollection());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x", new String[] { "l1", "l2" });
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			
+			User user = new User();
+			when(locationService.getAllLocations()).thenReturn(getLocations(Arrays.asList("l1", "l2", "l3")));
+			when(locationService.getLocation("l1")).thenReturn(getLocationMock("l1"));
+			when(locationService.getLocation("l2")).thenReturn(getLocationMock("l2"));
+			when(dataFilterService.getEntityBasisMaps(any(User.class), any(String.class))).thenReturn(new ArrayList<>());
+			when(userService.getUserByUsername(any(String.class))).thenReturn(user);
+			
+			handler.handle(request, response, filterChain);
+			
+			verify(locationService, times(2)).getLocation(any(String.class));
+			verify(dataFilterService).grantAccess(any(User.class), anyCollection());
+			verify(dataFilterService, never()).revokeAccess(any(User.class), anyCollection());
+		}
 	}
 	
 	@Test
 	public void shouldGrantAndRevokeAccessToUser() throws IOException, ServletException {
-		
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x", new String[] { "l1", "l2" });
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		
-		User userX = Mockito.mock(User.class);
-		when(locationService.getAllLocations()).thenReturn(getLocations(Arrays.asList("l1", "l2", "l3", "l5", "l7")));
-		Location l1 = getLocationMock("l1");
-		when(locationService.getLocation("l1")).thenReturn(l1);
-		Location l2 = getLocationMock("l2");
-		when(locationService.getLocation("l2")).thenReturn(l2);
-		
-		when(userService.getUserByUsername("user_x")).thenReturn(userX);
-		when(dataFilterService.getEntityBasisMaps(any(User.class), any(String.class)))
-		        .thenReturn(getEntityBasisMaps(Arrays.asList("1", "3", "4", "6", "7")));
-		
-		Mockito.doNothing().when(filterChain).doFilter(request, response);
-		
-		handler.handle(request, response, filterChain);
-		
-		ArgumentCaptor<List> listCaptor = ArgumentCaptor.forClass(List.class);
-		verify(dataFilterService).revokeAccess(any(User.class), listCaptor.capture());
-		Assert.assertEquals(2, listCaptor.getValue().size());
-		
-		ArgumentCaptor<Set> setCaptor = ArgumentCaptor.forClass(Set.class);
-		verify(dataFilterService).grantAccess(any(User.class), setCaptor.capture());
-		Assert.assertEquals(2, setCaptor.getValue().size());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x", new String[] { "l1", "l2" });
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			
+			User userX = Mockito.mock(User.class);
+			when(locationService.getAllLocations()).thenReturn(getLocations(Arrays.asList("l1", "l2", "l3", "l5", "l7")));
+			Location l1 = getLocationMock("l1");
+			when(locationService.getLocation("l1")).thenReturn(l1);
+			Location l2 = getLocationMock("l2");
+			when(locationService.getLocation("l2")).thenReturn(l2);
+			
+			when(userService.getUserByUsername("user_x")).thenReturn(userX);
+			when(dataFilterService.getEntityBasisMaps(any(User.class), any(String.class)))
+			        .thenReturn(getEntityBasisMaps(Arrays.asList("1", "3", "4", "6", "7")));
+			
+			Mockito.doNothing().when(filterChain).doFilter(request, response);
+			
+			handler.handle(request, response, filterChain);
+			
+			ArgumentCaptor<List> listCaptor = ArgumentCaptor.forClass(List.class);
+			verify(dataFilterService).revokeAccess(any(User.class), listCaptor.capture());
+			Assert.assertEquals(2, listCaptor.getValue().size());
+			
+			ArgumentCaptor<Set> setCaptor = ArgumentCaptor.forClass(Set.class);
+			verify(dataFilterService).grantAccess(any(User.class), setCaptor.capture());
+			Assert.assertEquals(2, setCaptor.getValue().size());
+		}
 	}
 	
 	@Test
 	public void shouldNotGrandAccessIfUserUUIDIsNotValid() throws Exception {
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "", new String[] { "l1", "l2" });
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		String invalid_uuid = "invalid-uuid";
-		response.addHeader("userUUID", invalid_uuid);
-		
-		when(userService.getUserByUuid(invalid_uuid)).thenReturn(null);
-		handler.handle(request, response, filterChain);
-		
-		verify(userService, never()).getUserByUsername(any(String.class));
-		verify(userService, times(1)).getUserByUuid(invalid_uuid);
-		verify(locationService, never()).getLocation(any(String.class));
-		verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "", new String[] { "l1", "l2" });
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			String invalid_uuid = "invalid-uuid";
+			response.addHeader("userUUID", invalid_uuid);
+			
+			when(userService.getUserByUuid(invalid_uuid)).thenReturn(null);
+			handler.handle(request, response, filterChain);
+			
+			verify(userService, never()).getUserByUsername(any(String.class));
+			verify(userService, times(1)).getUserByUuid(invalid_uuid);
+			verify(locationService, never()).getLocation(any(String.class));
+			verify(dataFilterService, never()).grantAccess(any(User.class), anyCollection());
+		}
 	}
 	
 	@Test
 	public void shouldGrandAccessForUserByUUID() throws Exception {
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "", new String[] { "l1", "l2" });
-		
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		String uuid = "uuid";
-		response.addHeader("userUUID", uuid);
-		
-		User user = new User();
-		when(locationService.getAllLocations()).thenReturn(getLocations(Arrays.asList("l1", "l2", "l3")));
-		when(locationService.getLocation("l1")).thenReturn(getLocationMock("l1"));
-		when(locationService.getLocation("l2")).thenReturn(getLocationMock("l2"));
-		when(dataFilterService.getEntityBasisMaps(any(User.class), any(String.class)))
-		        .thenReturn(new ArrayList<EntityBasisMap>());
-		when(userService.getUserByUuid(uuid)).thenReturn(user);
-		
-		handler.handle(request, response, filterChain);
-		
-		verify(userService, times(1)).getUserByUuid(uuid);
-		verify(locationService, times(2)).getLocation(any(String.class));
-		verify(dataFilterService).grantAccess(any(User.class), anyCollection());
-		verify(dataFilterService, never()).revokeAccess(any(User.class), anyCollection());
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "", new String[] { "l1", "l2" });
+			
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			String uuid = "uuid";
+			response.addHeader("userUUID", uuid);
+			
+			User user = new User();
+			when(locationService.getAllLocations()).thenReturn(getLocations(Arrays.asList("l1", "l2", "l3")));
+			when(locationService.getLocation("l1")).thenReturn(getLocationMock("l1"));
+			when(locationService.getLocation("l2")).thenReturn(getLocationMock("l2"));
+			when(dataFilterService.getEntityBasisMaps(any(User.class), any(String.class)))
+			        .thenReturn(new ArrayList<EntityBasisMap>());
+			when(userService.getUserByUuid(uuid)).thenReturn(user);
+			
+			handler.handle(request, response, filterChain);
+			
+			verify(userService, times(1)).getUserByUuid(uuid);
+			verify(locationService, times(2)).getLocation(any(String.class));
+			verify(dataFilterService).grantAccess(any(User.class), anyCollection());
+			verify(dataFilterService, never()).revokeAccess(any(User.class), anyCollection());
+		}
 	}
 	
 	@Test(expected = Exception.class)
 	public void shouldThrowExceptionOnErrorInGrandAccessToUser() throws Exception {
-		
-		HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x", new String[] { "l1", "l2" });
-		MockHttpServletResponse response = buildMockHttpServletResponse();
-		
-		doThrow(new IOException()).when(dataFilterService).getEntityBasisMaps(any(User.class), any(String.class));
-		
-		handler.handle(request, response, filterChain);
+		try (MockedStatic<Context> mockedContext = mockStatic(Context.class)) {
+			setupContextMocking(mockedContext);
+			
+			HttpServletRequest request = buildMockHttpServletRequest("POST", "user_x", new String[] { "l1", "l2" });
+			MockHttpServletResponse response = buildMockHttpServletResponse();
+			
+			doThrow(new IOException()).when(dataFilterService).getEntityBasisMaps(any(User.class), any(String.class));
+			
+			handler.handle(request, response, filterChain);
+		}
 	}
 	
 	private HttpServletRequest buildMockHttpServletRequest(String method, String username, String[] locationStrings) {

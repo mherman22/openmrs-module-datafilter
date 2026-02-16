@@ -12,6 +12,7 @@ package org.openmrs.module.datafilter;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -24,7 +25,6 @@ import org.junit.Test;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.datafilter.impl.BaseFilterTest;
 import org.openmrs.module.datafilter.registration.HibernateFilterRegistration;
-import org.powermock.reflect.Whitebox;
 import org.springframework.beans.factory.annotation.Autowired;
 
 public class DataFilterSessionContextSensitiveTest extends BaseFilterTest {
@@ -35,10 +35,33 @@ public class DataFilterSessionContextSensitiveTest extends BaseFilterTest {
 	private CurrentSessionContext currentSessionContext;
 	
 	@Before
-	public void setup() {
+	public void setup() throws Exception {
 		if (currentSessionContext == null) {
-			currentSessionContext = Whitebox.getInternalState(sessionFactory, CurrentSessionContext.class);
+			currentSessionContext = getFieldByType(sessionFactory, CurrentSessionContext.class);
 		}
+	}
+	
+	/**
+	 * Helper method to get a field value by its type using reflection
+	 */
+	@SuppressWarnings("unchecked")
+	private <T> T getFieldByType(Object obj, Class<T> fieldType) throws Exception {
+		Field field = null;
+		Class<?> clazz = obj.getClass();
+		while (clazz != null && field == null) {
+			for (Field f : clazz.getDeclaredFields()) {
+				if (fieldType.isAssignableFrom(f.getType())) {
+					field = f;
+					break;
+				}
+			}
+			clazz = clazz.getSuperclass();
+		}
+		if (field != null) {
+			field.setAccessible(true);
+			return (T) field.get(obj);
+		}
+		return null;
 	}
 	
 	@Test

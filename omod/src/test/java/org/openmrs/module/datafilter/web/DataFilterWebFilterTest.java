@@ -10,44 +10,56 @@
 package org.openmrs.module.datafilter.web;
 
 import static org.junit.Assert.assertTrue;
-import static org.powermock.api.mockito.PowerMockito.doAnswer;
-import static org.powermock.api.mockito.PowerMockito.mockStatic;
+import static org.mockito.Mockito.mockStatic;
 
 import javax.servlet.FilterChain;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 import org.openmrs.module.datafilter.DataFilterSessionContext;
-import org.powermock.core.classloader.annotations.PowerMockIgnore;
-import org.powermock.core.classloader.annotations.PrepareForTest;
-import org.powermock.modules.junit4.PowerMockRunner;
 
-@RunWith(PowerMockRunner.class)
-@PowerMockIgnore({ "javax.management.*" })
-@PrepareForTest(DataFilterSessionContext.class)
 public class DataFilterWebFilterTest {
 	
 	@Mock
 	private FilterChain filterChain;
 	
+	private MockedStatic<DataFilterSessionContext> mockedContext;
+	
+	private AutoCloseable mocks;
+	
+	@Before
+	public void setUp() {
+		mocks = MockitoAnnotations.openMocks(this);
+		mockedContext = mockStatic(DataFilterSessionContext.class);
+	}
+	
+	@After
+	public void tearDown() throws Exception {
+		if (mockedContext != null) {
+			mockedContext.close();
+		}
+		if (mocks != null) {
+			mocks.close();
+		}
+	}
+	
 	@Test
 	public void doFilter_shouldAlwaysResetTheFiltersOnTheCurrentThread() throws Exception {
-		mockStatic(DataFilterSessionContext.class);
-		try (AutoCloseable ignored = MockitoAnnotations.openMocks(this)) {
-			AtomicBoolean wasCalled = new AtomicBoolean(false);
-			doAnswer((invocation) -> {
-				wasCalled.set(true);
-				return null;
-			}).when(DataFilterSessionContext.class, "reset");
-			
-			new DataFilterWebFilter().doFilter(null, null, filterChain);
-			
-			assertTrue(wasCalled.get());
-		}
+		AtomicBoolean wasCalled = new AtomicBoolean(false);
+		mockedContext.when(DataFilterSessionContext::reset).thenAnswer((invocation) -> {
+			wasCalled.set(true);
+			return null;
+		});
+		
+		new DataFilterWebFilter().doFilter(null, null, filterChain);
+		
+		assertTrue(wasCalled.get());
 	}
 	
 }

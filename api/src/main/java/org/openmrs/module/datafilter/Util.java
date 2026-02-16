@@ -53,7 +53,6 @@ import org.hibernate.annotations.Filters;
 import org.hibernate.annotations.ParamDef;
 import org.hibernate.cfg.Environment;
 import org.hibernate.internal.util.xml.DTDEntityResolver;
-import org.hibernate.search.annotations.FullTextFilterDefs;
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.AdministrationDAO;
@@ -62,8 +61,6 @@ import org.openmrs.module.datafilter.annotations.FilterAnnotation;
 import org.openmrs.module.datafilter.annotations.FilterDefAnnotation;
 import org.openmrs.module.datafilter.annotations.FilterDefsAnnotation;
 import org.openmrs.module.datafilter.annotations.FiltersAnnotation;
-import org.openmrs.module.datafilter.annotations.FullTextFilterDefAnnotation;
-import org.openmrs.module.datafilter.annotations.FullTextFilterDefsAnnotation;
 import org.openmrs.module.datafilter.annotations.ParamDefAnnotation;
 import org.openmrs.module.datafilter.registration.FullTextFilterRegistration;
 import org.openmrs.module.datafilter.registration.HibernateFilterParameter;
@@ -182,6 +179,7 @@ public class Util {
 	 * Adds the defined filter annotations to persistent classes mapped with JPA annotations that need
 	 * to be filtered.
 	 */
+	@SuppressWarnings("unchecked")
 	public static void initializeFilters() throws ReflectiveOperationException {
 		log.info("Initializing filters");
 		
@@ -225,10 +223,13 @@ public class Util {
 		}
 		
 		//Register full text filters
+		// NOTE: In Hibernate Search 6.x, filters are no longer registered as annotations.
+		// We just load the configuration for use by FullTextFilterPredicateService.
+		// The actual filtering is done via predicates, not annotations.
 		for (FullTextFilterRegistration registration : getFullTextFilterRegistrations()) {
-			//Full text filters are added to one entity but can be enabled for any entity
-			registerFullTextFilter(registration.getTargetClasses().get(0), new FullTextFilterDefAnnotation(
-			        registration.getName(), registration.getImplClass(), registration.getCacheMode()));
+			if (log.isDebugEnabled()) {
+				log.debug("Loaded full-text filter configuration: {}", registration.getName());
+			}
 		}
 		
 		Context.addConfigProperty(Environment.CURRENT_SESSION_CONTEXT_CLASS, DataFilterSessionContext.class.getName());
@@ -252,25 +253,13 @@ public class Util {
 	}
 	
 	/**
-	 * Adds the specified {@link org.hibernate.search.annotations.FullTextFilterDef} annotation to the
-	 * specified class object.
-	 *
-	 * @param entityClass the class object to add the annotation
-	 * @param filterDefAnnotation the {@link org.hibernate.search.annotations.FullTextFilterDef}
-	 *            annotation to add
-	 */
-	protected static void registerFullTextFilter(Class<?> entityClass, FullTextFilterDefAnnotation filterDefAnnotation)
-	        throws ReflectiveOperationException {
-		addAnnotationToGroup(entityClass, FullTextFilterDefs.class, filterDefAnnotation);
-	}
-	
-	/**
 	 * Utility method that adds a grouped annotation to it's containing aggregate annotation.
 	 * 
 	 * @param entityClass the class that has the aggregate annotation
 	 * @param aggregateAnnClass the aggregate annotation type
 	 * @param toAdd the grouped annotation instance to add
 	 */
+	@SuppressWarnings("unchecked")
 	private static void addAnnotationToGroup(Class<?> entityClass, Class<? extends Annotation> aggregateAnnClass,
 	        Annotation toAdd) throws ReflectiveOperationException {
 		
@@ -280,9 +269,9 @@ public class Util {
 				aggregateAnnotation = new FilterDefsAnnotation();
 			} else if (Filters.class.equals(aggregateAnnClass)) {
 				aggregateAnnotation = new FiltersAnnotation();
-			} else if (FullTextFilterDefs.class.equals(aggregateAnnClass)) {
-				aggregateAnnotation = new FullTextFilterDefsAnnotation();
 			}
+			// NOTE: FullTextFilterDefs removed - not used in Hibernate Search 6.x
+			// Full-text filters are applied via predicates, not annotations
 			
 			addAnnotationToClass(entityClass, aggregateAnnotation);
 		}
@@ -296,6 +285,7 @@ public class Util {
 	 * @param clazz the class to add the annotation
 	 * @param annotation the annotation to add
 	 */
+	@SuppressWarnings("unchecked")
 	public static void addAnnotationToClass(Class<?> clazz, Annotation annotation) throws ReflectiveOperationException {
 		
 		final String annotationName = annotation.annotationType().getName();
@@ -317,7 +307,7 @@ public class Util {
 			}
 		}
 		catch (InvocationTargetException | IllegalAccessException e) {
-			log.error("Failed to add " + annotationName + " annotation to " + clazz.getName(), e);
+			log.error("Failed to add {} annotation to {}", annotationName, clazz.getName(), e);
 			throw e;
 		}
 		finally {

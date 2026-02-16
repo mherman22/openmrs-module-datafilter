@@ -13,6 +13,7 @@ import org.hibernate.FlushMode;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.openmrs.api.context.Context;
+import org.openmrs.util.PrivilegeConstants;
 
 final class InterceptorUtil {
 	
@@ -29,7 +30,14 @@ final class InterceptorUtil {
 		final FlushMode flushMode = session.getHibernateFlushMode();
 		session.setHibernateFlushMode(FlushMode.MANUAL);
 		try {
-			return Context.getAdministrationService().getGlobalProperty(gpName);
+			// Add proxy privilege for tests/environments where user may not have GET_GLOBAL_PROPERTIES
+			Context.addProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
+			try {
+				return Context.getAdministrationService().getGlobalProperty(gpName);
+			}
+			finally {
+				Context.removeProxyPrivilege(PrivilegeConstants.GET_GLOBAL_PROPERTIES);
+			}
 		}
 		finally {
 			//reset

@@ -13,13 +13,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Matchers.anyString;
-import static org.mockito.Matchers.eq;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.openmrs.module.datafilter.DataFilterConstants.BYPASS_PRIV_SUFFIX;
 import static org.openmrs.module.datafilter.DataFilterConstants.MODULE_ID;
 import static org.openmrs.module.datafilter.Util.getDocumentBuilder;
-import static org.powermock.api.mockito.PowerMockito.mockStatic;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -37,10 +36,12 @@ import javax.xml.xpath.XPathFactory;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.annotations.FilterDef;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.openmrs.Concept;
 import org.openmrs.EncounterType;
@@ -51,15 +52,12 @@ import org.openmrs.module.datafilter.annotations.FilterDefAnnotation;
 import org.openmrs.module.datafilter.registration.HibernateFilterParameter;
 import org.openmrs.module.datafilter.registration.HibernateFilterRegistration;
 import org.openmrs.util.OpenmrsClassLoader;
-import org.powermock.api.mockito.PowerMockito;
-import org.powermock.core.classloader.annotations.PowerMockIgnore;
-import org.powermock.core.classloader.annotations.PrepareForTest;
-import org.powermock.modules.junit4.PowerMockRunner;
 import org.w3c.dom.Document;
 
-@RunWith(PowerMockRunner.class)
-@PowerMockIgnore({ "javax.management.*", "org.xml.*" })
-@PrepareForTest({ Context.class, FileUtils.class })
+/**
+ * Tests for {@link Util} utility class. Updated for OpenMRS 2.8.0+ testing conventions using
+ * Mockito 3.4+ static mocking.
+ */
 public class UtilTest {
 	
 	private static final String TEST_HIBERNATE_CFG_FILE = "testHibernateCfg.xml";
@@ -81,6 +79,8 @@ public class UtilTest {
 	@Mock
 	private AdministrationDAO adminDAO;
 	
+	private AutoCloseable mocksCloseable;
+	
 	public static String getAttribute(Object document, String path, String attribute) throws XPathExpressionException {
 		return xpath.compile(path + "/@" + attribute).evaluate(document);
 	}
@@ -100,7 +100,14 @@ public class UtilTest {
 	
 	@Before
 	public void setup() {
-		MockitoAnnotations.initMocks(this);
+		mocksCloseable = MockitoAnnotations.openMocks(this);
+	}
+	
+	@After
+	public void tearDown() throws Exception {
+		if (mocksCloseable != null) {
+			mocksCloseable.close();
+		}
 	}
 	
 	@Test
@@ -190,7 +197,6 @@ public class UtilTest {
 	
 	@Test
 	public void updateResourceLocation_shouldReplaceMappingResourceLocationsWithFileLocations() throws Exception {
-		mockStatic(FileUtils.class);
 		String expectedFilePath = "/tmp/path/" + MODULE_ID + "/" + TEST_LOCATION_HBM_FILE;
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		InputStream in = OpenmrsClassLoader.getInstance().getResourceAsStream(TEST_HIBERNATE_CFG_FILE);
@@ -207,55 +213,61 @@ public class UtilTest {
 	
 	@Test
 	public void isFilterDisabled_shouldReturnFalseIfTheDisableGPForTheFilterIsNotSet() {
-		mockStatic(Context.class);
-		when(Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
-		when(adminDAO.executeSQL(anyString(), eq(true))).thenReturn(Collections.emptyList());
-		assertFalse(Util.isFilterDisabled("someFilter"));
+		try (MockedStatic<Context> contextMock = Mockito.mockStatic(Context.class)) {
+			contextMock.when(() -> Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
+			when(adminDAO.executeSQL(anyString(), eq(true))).thenReturn(Collections.emptyList());
+			assertFalse(Util.isFilterDisabled("someFilter"));
+		}
 	}
 	
 	@Test
 	public void isFilterDisabled_shouldReturnFalseIfTheDisableGPForTheFilterIsSetToFalse() {
-		mockStatic(Context.class);
-		when(Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
-		List<List<Object>> expectedRows = Collections.singletonList(Collections.singletonList("false"));
-		when(adminDAO.executeSQL(anyString(), eq(true))).thenReturn(expectedRows);
-		assertFalse(Util.isFilterDisabled("someFilter"));
+		try (MockedStatic<Context> contextMock = Mockito.mockStatic(Context.class)) {
+			contextMock.when(() -> Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
+			List<List<Object>> expectedRows = Collections.singletonList(Collections.singletonList("false"));
+			when(adminDAO.executeSQL(anyString(), eq(true))).thenReturn(expectedRows);
+			assertFalse(Util.isFilterDisabled("someFilter"));
+		}
 	}
 	
 	@Test
 	public void isFilterDisabled_shouldReturnTrueIfTheDisableGPForTheFilterISetToTrue() {
-		mockStatic(Context.class);
-		when(Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
-		List<List<Object>> expectedRows = Collections.singletonList(Collections.singletonList("true"));
-		when(adminDAO.executeSQL(anyString(), eq(true))).thenReturn(expectedRows);
-		assertTrue(Util.isFilterDisabled("someFilter"));
+		try (MockedStatic<Context> contextMock = Mockito.mockStatic(Context.class)) {
+			contextMock.when(() -> Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
+			List<List<Object>> expectedRows = Collections.singletonList(Collections.singletonList("true"));
+			when(adminDAO.executeSQL(anyString(), eq(true))).thenReturn(expectedRows);
+			assertTrue(Util.isFilterDisabled("someFilter"));
+		}
 	}
 	
 	@Test
 	public void skipFilter_shouldReturnFalseIfTheFilterIsNotDisabledAndTheUserHasNoByPassPrivilege() {
-		mockStatic(Context.class);
-		when(Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
-		assertFalse(Util.skipFilter("someFilter"));
+		try (MockedStatic<Context> contextMock = Mockito.mockStatic(Context.class)) {
+			contextMock.when(() -> Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
+			assertFalse(Util.skipFilter("someFilter"));
+		}
 	}
 	
 	@Test
 	public void skipFilter_shouldReturnTrueIfTheFilterIsDisabled() {
-		mockStatic(Context.class);
-		when(Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
-		List<List<Object>> expectedRows = Collections.singletonList(Collections.singletonList("true"));
-		when(adminDAO.executeSQL(anyString(), eq(true))).thenReturn(expectedRows);
-		final String filterName = "someFilter";
-		assertTrue(Util.skipFilter(filterName));
+		try (MockedStatic<Context> contextMock = Mockito.mockStatic(Context.class)) {
+			contextMock.when(() -> Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
+			List<List<Object>> expectedRows = Collections.singletonList(Collections.singletonList("true"));
+			when(adminDAO.executeSQL(anyString(), eq(true))).thenReturn(expectedRows);
+			final String filterName = "someFilter";
+			assertTrue(Util.skipFilter(filterName));
+		}
 	}
 	
 	@Test
 	public void skipFilter_shouldReturnTrueIfTheUserHasTheIndividualFilterByPassPrivilege() {
-		mockStatic(Context.class);
-		when(Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
-		final String filterName = "someFilter";
-		PowerMockito.when(Context.isAuthenticated()).thenReturn(true);
-		PowerMockito.when(Context.hasPrivilege(filterName + BYPASS_PRIV_SUFFIX)).thenReturn(true);
-		assertTrue(Util.skipFilter("someFilter"));
+		try (MockedStatic<Context> contextMock = Mockito.mockStatic(Context.class)) {
+			contextMock.when(() -> Context.getRegisteredComponent("adminDAO", AdministrationDAO.class)).thenReturn(adminDAO);
+			final String filterName = "someFilter";
+			contextMock.when(() -> Context.isAuthenticated()).thenReturn(true);
+			contextMock.when(() -> Context.hasPrivilege(filterName + BYPASS_PRIV_SUFFIX)).thenReturn(true);
+			assertTrue(Util.skipFilter("someFilter"));
+		}
 	}
 	
 }

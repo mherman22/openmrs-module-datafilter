@@ -15,10 +15,10 @@
 
     <groupId>org.openmrs.module</groupId>
     <artifactId>datafilter</artifactId>
-    <version>2.3.0-SNAPSHOT</version>
+    <version>3.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Data Filter Module</name>
-    <description>Provides a mechanism for filtering persistent data as a way to limit access to restricted data</description>
+    <description>Provides a mechanism for filtering persistent data as a way to limit access to restricted data (OpenMRS 2.8.x+ compatible with Hibernate Search 6.x)</description>
     
     <url>https://wiki.openmrs.org/x/6QBiDQ</url>
     
@@ -46,7 +46,7 @@
     
     <properties>
         <javaCompilerVersion>8</javaCompilerVersion>
-        <openmrsPlatformVersion>2.4.0</openmrsPlatformVersion>
+        <openmrsPlatformVersion>2.8.0</openmrsPlatformVersion>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <freemarkerVersion>2.3.29</freemarkerVersion>
     </properties>
@@ -101,7 +101,7 @@
                             <configFile>eclipse/OpenMRSFormatter.xml</configFile>
                             <includes>
                                 <include>**/*.java</include>
-                                <include>**/*.json</include>
+                                <!-- JSON formatting disabled - filter JSONs have multiline SQL and comments -->
                             </includes>
                         </configuration>
                     </execution>

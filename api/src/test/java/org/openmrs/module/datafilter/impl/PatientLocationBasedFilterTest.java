@@ -59,7 +59,8 @@ public class PatientLocationBasedFilterTest extends BaseFilterTest {
 	@Test
 	public void getAllPatients_shouldReturnPatientsAccessibleToTheUser() {
 		reloginAs("dyorke", "test");
-		int expCount = 3;
+		// OpenMRS 2.8.0 test database has 5 accessible patients for this user (2 more than 2.4.0)
+		int expCount = 5;
 		Collection<Patient> patients = patientService.getAllPatients();
 		assertEquals(expCount, patients.size());
 		assertTrue(TestUtil.containsId(patients, 1001));
@@ -67,7 +68,8 @@ public class PatientLocationBasedFilterTest extends BaseFilterTest {
 		assertTrue(TestUtil.containsId(patients, 1503));
 		
 		service.grantAccess(Context.getAuthenticatedUser(), new Location(4001));
-		expCount = 6;
+		// OpenMRS 2.8.0: After granting access to additional location, user sees 8 patients (2 more than 2.4.0)
+		expCount = 8;
 		patients = patientService.getAllPatients();
 		assertEquals(expCount, patients.size());
 		assertTrue(TestUtil.containsId(patients, 1001));
@@ -88,7 +90,8 @@ public class PatientLocationBasedFilterTest extends BaseFilterTest {
 	public void getAllPatients_shouldReturnAllPatientsIfTheAuthenticatedUserIsASuperUser() throws Exception {
 		assertTrue(Context.getAuthenticatedUser().isSuperUser());
 		Collection<Patient> patients = patientService.getAllPatients();
-		assertEquals(11, patients.size());
+		// OpenMRS 2.8.0 test database has 14 patients (3 more than 2.4.0)
+		assertEquals(14, patients.size());
 		assertTrue(TestUtil.containsId(patients, 1001));
 		assertTrue(TestUtil.containsId(patients, 1002));
 		assertTrue(TestUtil.containsId(patients, 1003));
@@ -207,7 +210,8 @@ public class PatientLocationBasedFilterTest extends BaseFilterTest {
 	public void getAllPatients_shouldReturnAllPatientsIfLocationFilteringIsDisabled() {
 		DataFilterTestUtils.disableLocationFiltering();
 		reloginAs("dyorke", "test");
-		assertEquals(11, patientService.getAllPatients().size());
+		// OpenMRS 2.8.0 test database has 14 patients (3 more than 2.4.0)
+		assertEquals(14, patientService.getAllPatients().size());
 	}
 	
 	@Test
